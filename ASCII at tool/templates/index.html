@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1.0">
+  <title>ASCII Converter</title>
+  <style>
+    body {
+      font-family: 'Courier New', monospace;
+      background: radial-gradient(circle at top left, #111 0%, #000 100%);
+      color: #0ff;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-start;
+      padding: 30px;
+    }
+    h1 {
+      font-size: 2rem;
+      margin-bottom: 10px;
+      color: #0ff;
+      text-shadow: 0 0 10px #0ff;
+    }
+    form {
+      background:#111;
+      padding:20px;
+      border-radius:12px;
+      box-shadow:0 0 15px rgba(0,255,255,0.3);
+      display:flex;
+      flex-direction:column;
+      gap:10px;
+      width:100%;
+      max-width:400px;
+    }
+    input[type="file"] {
+      color:#0ff;
+      background:#000;
+      border:1px solid #0ff;
+      padding:6px;
+      border-radius:6px;
+    }
+    button {
+      background:#0ff;
+      color:#000;
+      border:none;
+      padding:10px;
+      border-radius:6px;
+      font-weight:bold;
+      cursor:pointer;
+      transition:0.2s;
+    }
+    button:hover {
+      background:#00cccc;
+    }
+    .controls {
+      margin-top:15px;
+      display:flex;
+      align-items:center;
+      gap:8px;
+      color:#0ff;
+    }
+    textarea, pre {
+      width:90%;
+      max-width:900px;
+      background:#000;
+      color:#0ff;
+      padding:10px;
+      border-radius:10px;
+      border:1px solid #0ff;
+      box-shadow: inset 0 0 10px rgba(0,255,255,0.3);
+      margin-top:20px;
+      overflow:auto;
+    }
+    pre {
+      font-size:12px;
+      line-height:1;
+      min-height:300px;
+      white-space:pre;
+    }
+    a#downloadLink {
+      display:inline-block;
+      margin-top:10px;
+      color:#0ff;
+      text-decoration:none;
+      border:1px solid #0ff;
+      padding:6px 12px;
+      border-radius:6px;
+    }
+    a#downloadLink:hover {
+      background:#0ff;
+      color:#000;
+    }
+  </style>
+</head>
+<body>
+  <h1>ASCII Converter</h1>
+  <form id="uploadForm">
+    <input type="file" name="file" accept=".txt,.md,.png,.jpg,.jpeg,.gif,.mp4,.avi,.mov" required>
+    <button type="submit">Convert</button>
+  </form>
+
+  <div class="controls">
+    <label for="fontSize">Font Size:</label>
+    <input type="range" id="fontSize" min="8" max="30" value="12">
+  </div>
+
+  <pre id="bigTextOutput"></pre>
+
+  <script>
+    const asciiOut = document.getElementById('bigTextOutput');
+    document.getElementById('fontSize').addEventListener('input', e => {
+      asciiOut.style.fontSize = e.target.value + 'px';
+    });
+
+    document.getElementById('uploadForm').addEventListener('submit', function(e){
+      e.preventDefault();
+      const formData = new FormData(this);
+      fetch('/convert', {method:'POST', body:formData})
+        .then(async res => {
+          const ct = res.headers.get('content-type');
+          if (ct && ct.includes('application/json')) {
+            return res.json();
+          } else {
+            return res.text();
+          }
+        })
+        .then(data => {
+          if (data.frames) {
+            // Animate video frames
+            let frames = data.frames;
+            let i = 0;
+            clearInterval(window.asciiPlayer);
+            window.asciiPlayer = setInterval(() => {
+              asciiOut.textContent = frames[i];
+              i++;
+              if (i >= frames.length) clearInterval(window.asciiPlayer);
+            }, 100); // 10 fps
+          } else {
+            // Text or Image
+            asciiOut.textContent = data;
+            // Create a download link for text
+            const blob = new Blob([data], {type:'text/plain'});
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = 'ascii_output.txt';
+            link.textContent = 'Download ASCII as .txt';
+            const existing = document.getElementById('downloadLink');
+            if (existing) existing.remove();
+            link.id = 'downloadLink';
+            document.body.appendChild(link);
+          }
+        });
+    });
+  </script>
+</body>
+</html>
